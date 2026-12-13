@@ -10,6 +10,64 @@ const PERSIST_PREFIX = `${MODULE_ID}::`;
  * user cancelled.
  */
 async function previewSpellTemplate(actor, spellName) {
+  // Foundry v14 + dnd5e 6.x: Measured Templates are gone. dnd5e places
+  // area-of-effect templates as Scene Regions via TemplatePlacement, which
+  // awaits the user's placement and returns the created RegionDocument[].
+  const TP = globalThis.dnd5e?.canvas?.TemplatePlacement;
+  if (typeof TP?.fromActivity === 'function') {
+    try {
+      const item = findSpellItem(actor, spellName);
+      const activity = findTemplateActivity(item);
+      if (!activity) {
+        console.warn(`[${MODULE_ID}] previewSpellTemplate: no activity with a template`, { actor: actor?.name, spellName });
+        return null;
+      }
+      const regions = await TP.fromActivity(activity);
+      const placed = Array.isArray(regions) ? regions[0] : regions;
+      console.log(`[${MODULE_ID}] template captured via TemplatePlacement`, { docId: placed?.id });
+      return placed ?? null;
+    } catch (e) {
+      console.error(`[${MODULE_ID}] TemplatePlacement failed`, e);
+      return null;
+    }
+  }
+  return previewSpellTemplateV13(actor, spellName);
+}
+
+/** Find the activity on a spell item that defines an area template. */
+function findTemplateActivity(item) {
+  const activities = item?.system?.activities;
+  const list = activities?.contents
+    ?? (activities instanceof Map ? [...activities.values()] : Object.values(activities ?? {}));
+  return list?.find?.(a => a?.target?.template?.type) ?? null;
+}
+
+/**
+ * Read origin, direction and length (pixels) from a placed template.
+ * Handles both a v14 RegionDocument (shapes[0]: cone/line/circle/...) and a
+ * v13 MeasuredTemplateDocument (x, y, direction, distance in grid units).
+ */
+function templateGeometry(doc) {
+  const dims = canvas?.dimensions;
+  const pixelsPerUnit = dims ? dims.size / dims.distance : 1;
+  const shape = doc?.shapes?.[0];
+  if (shape) {
+    const lengthPx = shape.radius ?? shape.length ?? (15 * pixelsPerUnit);
+    return {
+      origin: { x: shape.x ?? 0, y: shape.y ?? 0 },
+      direction: shape.rotation ?? 0,
+      lengthPx
+    };
+  }
+  return {
+    origin: { x: doc?.x ?? 0, y: doc?.y ?? 0 },
+    direction: doc?.direction ?? 0,
+    lengthPx: (doc?.distance ?? 15) * pixelsPerUnit
+  };
+}
+
+/** Foundry v13 / dnd5e 5.x path (AbilityTemplate + MeasuredTemplate). */
+async function previewSpellTemplateV13(actor, spellName) {
   try {
     const AT =
       globalThis.dnd5e?.canvas?.AbilityTemplate
@@ -167,22 +225,6 @@ async function previewSpellTemplate(actor, spellName) {
   }
 }
 
-/**
- * Compute the cone tip (far edge midpoint) in pixel coordinates from a
- * placed MeasuredTemplate document. Used to anchor a stretchTo-style
- * animation to the template's actual placement.
- */
-function templateTip(templateDoc) {
-  const dims = canvas?.dimensions;
-  const pixelsPerUnit = dims ? dims.size / dims.distance : 1;
-  const lengthPx = (templateDoc.distance ?? 15) * pixelsPerUnit;
-  const rad = (templateDoc.direction ?? 0) * (Math.PI / 180);
-  return {
-    x: (templateDoc.x ?? 0) + Math.cos(rad) * lengthPx,
-    y: (templateDoc.y ?? 0) + Math.sin(rad) * lengthPx
-  };
-}
-
 function ensureSequencer() {
   if (typeof Sequencer === 'undefined' || !Sequencer?.Crosshair) {
     ui.notifications.error(game.i18n.localize('SPELL_LAUNCHER.Notifications.SequencerMissing'));
@@ -237,20 +279,17 @@ export async function castSpell(name, opts = {}) {
       // directly to Sequencer's atLocation() can race the canvas placeable
       // object (it isn't rendered yet in the createMeasuredTemplate hook
       // frame). Raw x/y/direction always works.
-      const dims = canvas?.dimensions;
-      const distancePixels = dims ? dims.size / dims.distance : 1;
-      const lengthPx = (placed.distance ?? 15) * distancePixels;
-      const rad = (placed.direction ?? 0) * (Math.PI / 180);
-      const origin = { x: placed.x ?? 0, y: placed.y ?? 0 };
+      // Works for both a v14 Region and a v13 MeasuredTemplate.
+      const { origin, direction, lengthPx } = templateGeometry(placed);
+      const rad = direction * (Math.PI / 180);
       const tip = {
         x: origin.x + Math.cos(rad) * lengthPx,
         y: origin.y + Math.sin(rad) * lengthPx
       };
       console.log(`[${MODULE_ID}] cone animation`, {
         file: spell.file,
-        origin, tip, lengthPx,
-        direction: placed.direction,
-        distance: placed.distance
+        docType: placed.documentName,
+        origin, tip, lengthPx, direction
       });
       try {
         await new Sequence()

@@ -2,6 +2,12 @@
 
 All notable changes to Foundry Spell Launcher are documented here.
 
+## [0.5.0] — 2026-12-12
+
+### Changed — Foundry v14 + dnd5e 6.x support
+
+Measured Templates are gone in v14; dnd5e 6.x places area templates as Scene Regions via `dnd5e.canvas.TemplatePlacement.fromActivity()`. The cone path now uses that API when available and reads the placed Region's `shapes[0]` (x, y, radius in px, rotation in degrees). The v13 `AbilityTemplate` path is kept as a fallback. Compatibility: minimum 13, verified 14.
+
 ## [0.4.9] — 2026-05-14
 
 ### Fixed — Cone animation uses raw template document coordinates
