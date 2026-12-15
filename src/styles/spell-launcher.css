@@ -543,3 +543,28 @@
 .spell-launcher-palette button.spell-icon.search-dim {
   opacity: 0.2 !important;
 }
+
+/* Asset picker — sound mode */
+.spell-launcher-asset-picker .ap-audio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 90%;
+  color: #ffcc66;
+  font-size: 32px;
+}
+.spell-launcher-asset-picker .ap-audio audio {
+  width: 100%;
+}
+.spell-launcher-configure .cfg-sound-off {
+  margin-left: 4px;
+  padding: 1px 8px;
+  background: rgba(60, 60, 60, 0.8);
+  border: 1px solid #555;
+  color: #eee;
+  cursor: pointer;
+  border-radius: 3px;
+  font-size: 11px;
+  width: auto;
+}

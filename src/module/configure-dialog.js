@@ -2,6 +2,7 @@ import { MODULE_ID, SPELL_KINDS, setSpellMapping, removeSpellMapping, getSpellLi
 import { inferKindFromSpell, findJB2APath, findSpellItem, detectMapping } from './auto-map.js';
 import { fallbackCandidates, pathExists } from './fallback.js';
 import { openAssetPicker } from './asset-picker.js';
+import { resolveSpellSounds, findNamedSound } from './sound.js';
 
 export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -30,6 +31,7 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
     this._currentKind = existing?.kind ?? 'range';
     this._currentFile = existing?.file ?? '';
     this._currentPersist = typeof existing?.persist === 'boolean' ? String(existing.persist) : 'auto';
+    this._currentSound = typeof existing?.sound === 'string' ? existing.sound : '';
     this._onSaved = options.onSaved ?? null;
   }
 
@@ -88,6 +90,18 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
           <button type="button" class="cfg-pick"><i class="fas fa-film"></i> Choose…</button>
         </div>
         <div class="cfg-hint">Search and preview animations, or type a Sequencer path.</div>
+      </div>
+      <div class="cfg-row">
+        <label for="cfg-sound">Sound</label>
+        <div class="cfg-file-row">
+          <input id="cfg-sound" type="text" name="sound" value="${this._currentSound.replace(/"/g, '&quot;')}" placeholder="auto" />
+          <button type="button" class="cfg-pick-sound"><i class="fas fa-volume-up"></i> Choose…</button>
+        </div>
+        <div class="cfg-hint">
+          Empty = automatic (PSFX sound named after the spell, else one by damage type) ·
+          <strong>none</strong> = silent · or a PSFX path.
+          <button type="button" class="cfg-sound-off">Silence</button>
+        </div>
       </div>
       <div class="cfg-actions">
         ${hasExisting ? '<button type="button" class="cfg-delete">Remove mapping</button>' : '<span></span>'}
@@ -148,6 +162,32 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
       });
     });
 
+    content.querySelector('.cfg-sound-off')?.addEventListener('click', () => {
+      const inp = content.querySelector('#cfg-sound');
+      if (inp) inp.value = 'none';
+    });
+
+    content.querySelector('.cfg-pick-sound')?.addEventListener('click', () => {
+      const inp = content.querySelector('#cfg-sound');
+      const kind = content.querySelector('#cfg-kind')?.value ?? this._currentKind;
+      const item = this._actor ? findSpellItem(this._actor, this._spellName) : null;
+      const current = inp?.value?.trim();
+      const auto = resolveSpellSounds(this._spellName, { kind }, item);
+      const suggestions = [
+        current && current !== 'none' ? current : null,
+        findNamedSound(this._spellName),
+        auto.cast,
+        auto.impact
+      ].filter(Boolean);
+      openAssetPicker({
+        mode: 'sound',
+        spellName: this._spellName,
+        current: current && current !== 'none' ? current : null,
+        suggestions: [...new Set(suggestions)],
+        onPick: (path) => { if (inp) inp.value = path; }
+      });
+    });
+
     const kindSelect = content.querySelector('#cfg-kind');
     const syncPersistRow = () => {
       const row = content.querySelector('.cfg-persist-row');
@@ -179,6 +219,8 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
       const persistRaw = content.querySelector('#cfg-persist')?.value ?? 'auto';
       const mapping = { kind, file };
       if (['marker', 'self'].includes(kind) && persistRaw !== 'auto') mapping.persist = persistRaw === 'true';
+      const sound = content.querySelector('#cfg-sound')?.value?.trim();
+      if (sound) mapping.sound = sound;
       await setSpellMapping(this._spellName, mapping);
       ui.notifications.info(`Saved ${this._spellName} as kind=${kind}`);
       await this.close();

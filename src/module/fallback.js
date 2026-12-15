@@ -130,6 +130,32 @@ const SCHOOL_TABLE = {
   transmutation: { color: 'yellow',      range: 'jb2a.ranged.02.projectile.01.yellow' }
 };
 
+/**
+ * Element → asset for lasting self-spells (auras that follow the caster).
+ * Rings and fields that read well under a token.
+ */
+const AURA_TABLE = {
+  cold: ['jb2a.aura_themed.01.orbit.loop.cold.01.blue'],
+  fire: ['jb2a.shield_themed.below.fire.01.orange'],
+  physical: ['jb2a.aura_themed.01.orbit.loop.metal.01.grey'],
+  poison: ['jb2a.aura_themed.01.orbit.loop.nature.01.green'],
+  acid: ['jb2a.aura_themed.01.orbit.loop.nature.01.green'],
+  healing: ['jb2a.aura_themed.01.orbit.loop.nature.01.green'],
+  necrotic: ['jb2a.shield_themed.below.eldritch_web.01.dark_purple'],
+  psychic: ['jb2a.shield_themed.below.eldritch_web.01.dark_purple'],
+  radiant: ['jb2a.bless.400px.loop.yellow'],
+  lightning: ['jb2a.static_electricity.02.blue'],
+  thunder: ['jb2a.energy_field.02.below.blue'],
+  force: ['jb2a.energy_field.02.below.blue']
+};
+const AURA_GENERIC = ['jb2a.energy_field.02.below.blue', 'jb2a.markers.circle_of_stars.blue'];
+
+/** True for spells that last beyond the moment they're cast. */
+export function isLasting(item) {
+  const units = item?.system?.duration?.units;
+  return !!units && units !== 'inst';
+}
+
 const GENERIC = {
   range: ['jb2a.energy_strands.range.standard.purple.01'],
   cone: ['jb2a.template_cone_5e.001.001.purplered'],
@@ -227,6 +253,10 @@ export function fallbackCandidates(item, kind) {
   const element = spellElement(item);
   const school = spellSchool(item);
   const out = [];
+  if (kind === 'self' && isLasting(item)) {
+    if (element) out.push(...(AURA_TABLE[element] ?? []));
+    out.push(...AURA_GENERIC);
+  }
   if (kind === 'teleport') out.push(...GENERIC.teleport);
   if (element) out.push(...(ELEMENT_TABLE[element]?.[kind] ?? []));
   if (school) out.push(...schoolPaths(school, kind));

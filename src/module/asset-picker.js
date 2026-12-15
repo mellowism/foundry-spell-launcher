@@ -1,4 +1,5 @@
 import { MODULE_ID } from './settings.js';
+import { resolveSoundUrl } from './sound.js';
 
 const MAX_RESULTS = 150;
 
@@ -13,10 +14,14 @@ function escapeHtml(s) {
  * (`.05ft`, `.30ft`, ...) but Sequencer picks the distance itself, so the
  * distance suffix is stripped and duplicates dropped.
  */
-function allPaths() {
+function allPaths(mode = 'animation') {
   const all = globalThis.Sequencer?.Database?.publicFlattenedEntries ?? [];
   const out = new Set();
-  for (const p of all) out.add(p.replace(/\.\d+ft$/i, ''));
+  for (const p of all) {
+    const isSound = p.startsWith('psfx.');
+    if ((mode === 'sound') !== isSound) continue;
+    out.add(p.replace(/\.\d+ft$/i, ''));
+  }
   return [...out].sort();
 }
 
@@ -63,11 +68,13 @@ export class AssetPicker extends foundry.applications.api.ApplicationV2 {
   };
 
   constructor(options = {}) {
+    const mode = options.mode === 'sound' ? 'sound' : 'animation';
     super({
       ...options,
-      window: { ...(options.window ?? {}), title: `Choose animation${options.spellName ? `: ${options.spellName}` : ''}` }
+      window: { ...(options.window ?? {}), title: `Choose ${mode}${options.spellName ? `: ${options.spellName}` : ''}` }
     });
-    this._paths = allPaths();
+    this._mode = mode;
+    this._paths = allPaths(mode);
     this._suggestions = (options.suggestions ?? []).filter(Boolean);
     this._selected = options.current || this._suggestions[0] || '';
     this._query = options.query ?? '';
@@ -85,13 +92,15 @@ export class AssetPicker extends foundry.applications.api.ApplicationV2 {
 
   _rowHtml(p) {
     const sel = p === this._selected ? ' selected' : '';
-    return `<li class="ap-row${sel}" data-path="${escapeHtml(p)}">${escapeHtml(p.replace(/^jb2a\./, ''))}</li>`;
+    return `<li class="ap-row${sel}" data-path="${escapeHtml(p)}">${escapeHtml(p.replace(/^(jb2a|psfx)\./, ''))}</li>`;
   }
 
   _resultsHtml() {
     const hits = this._filtered();
     if (!this._query.trim()) {
-      return '<div class="ap-empty">Type to search, e.g. <em>fire</em>, <em>necromancy loop</em>, <em>impact blue</em>.</div>';
+      return this._mode === 'sound'
+        ? '<div class="ap-empty">Type to search, e.g. <em>fire</em>, <em>impacts</em>, <em>casting</em>.</div>'
+        : '<div class="ap-empty">Type to search, e.g. <em>fire</em>, <em>necromancy loop</em>, <em>impact blue</em>.</div>';
     }
     if (!hits.length) return '<div class="ap-empty">No matches.</div>';
     const more = hits.length > MAX_RESULTS
@@ -102,13 +111,13 @@ export class AssetPicker extends foundry.applications.api.ApplicationV2 {
   async _renderHTML() {
     const chips = this._suggestions.map(p => {
       const sel = p === this._selected ? ' selected' : '';
-      return `<button type="button" class="ap-chip${sel}" data-path="${escapeHtml(p)}">${escapeHtml(p.replace(/^jb2a\./, ''))}</button>`;
+      return `<button type="button" class="ap-chip${sel}" data-path="${escapeHtml(p)}">${escapeHtml(p.replace(/^(jb2a|psfx)\./, ''))}</button>`;
     }).join('');
     return `
       <div class="ap-shell">
         <div class="ap-left">
           ${chips ? `<div class="ap-section-label">Suggested</div><div class="ap-chips">${chips}</div>` : ''}
-          <input type="search" class="ap-search" placeholder="Search animations…" value="${escapeHtml(this._query)}" />
+          <input type="search" class="ap-search" placeholder="Search ${this._mode === 'sound' ? 'sounds' : 'animations'}…" value="${escapeHtml(this._query)}" />
           <div class="ap-results">${this._resultsHtml()}</div>
         </div>
         <div class="ap-right">
@@ -127,6 +136,13 @@ export class AssetPicker extends foundry.applications.api.ApplicationV2 {
     const label = content.querySelector('.ap-selected-path');
     if (label) label.textContent = path || '—';
     if (!box) return;
+    if (this._mode === 'sound') {
+      const url = path ? resolveSoundUrl(path) : null;
+      box.innerHTML = url
+        ? `<div class="ap-audio"><i class="fas fa-volume-up"></i><audio src="${escapeHtml(url)}" controls autoplay></audio></div>`
+        : `<div class="ap-empty">${path ? 'No preview available' : 'Pick a sound'}</div>`;
+      return;
+    }
     const url = path ? previewUrl(path) : null;
     if (!url) {
       box.innerHTML = `<div class="ap-empty">${path ? 'No preview available' : 'Pick an animation'}</div>`;
@@ -152,7 +168,7 @@ export class AssetPicker extends foundry.applications.api.ApplicationV2 {
 
   async _use() {
     if (!this._selected) {
-      ui.notifications.warn('Pick an animation first.');
+      ui.notifications.warn(`Pick ${this._mode === 'sound' ? 'a sound' : 'an animation'} first.`);
       return;
     }
     console.log(`[${MODULE_ID}] asset picked`, this._selected);

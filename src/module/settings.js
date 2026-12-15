@@ -1,7 +1,8 @@
 export const MODULE_ID = 'foundry-spell-launcher';
 
 export const SETTINGS = {
-  SPELL_LIBRARY: 'spellLibrary'
+  SPELL_LIBRARY: 'spellLibrary',
+  SOUNDS: 'spellSounds'
 };
 
 /**
@@ -26,6 +27,14 @@ export function registerSettings() {
     type: String,
     default: JSON.stringify(DEFAULT_LIBRARY, null, 2),
     requiresReload: false
+  });
+  game.settings.register(MODULE_ID, SETTINGS.SOUNDS, {
+    name: game.i18n.localize('SPELL_LAUNCHER.Settings.Sounds.Name'),
+    hint: game.i18n.localize('SPELL_LAUNCHER.Settings.Sounds.Hint'),
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true
   });
 }
 

@@ -12,5 +12,7 @@
   "SPELL_LAUNCHER.Configure.Title": "Configure spell",
   "SPELL_LAUNCHER.Configure.Save": "Save",
   "SPELL_LAUNCHER.Configure.Cancel": "Cancel",
-  "SPELL_LAUNCHER.Configure.Remove": "Remove mapping"
+  "SPELL_LAUNCHER.Configure.Remove": "Remove mapping",
+  "SPELL_LAUNCHER.Settings.Sounds.Name": "Spell sounds",
+  "SPELL_LAUNCHER.Settings.Sounds.Hint": "Play a sound with each spell, from PSFX (Peri's Sound Effects) if it is installed. Per-spell sounds can be changed or turned off in the configure dialog."
 }

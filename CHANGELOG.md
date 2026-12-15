@@ -2,6 +2,22 @@
 
 All notable changes to Foundry Spell Launcher are documented here.
 
+## [0.8.0] — 2026-12-15
+
+### Added — Spell sounds (PSFX)
+
+Spells now play sounds from PSFX (Peri's Sound Effects) when it is installed. Like animations: a PSFX sound named after the spell if there is one (Eldritch Blast, Mind Sliver, Fire Bolt, Moonbeam, Shield, ...), otherwise a generic cast sound per kind plus an impact sound per damage type ~0.45 s later. Range sounds pick the distance variant that matches the cast distance; variant groups pick at random and skip "outro" parts. Sounds request Foundry's interface channel where Sequencer supports it.
+
+Per spell, the configure dialog has a **Sound** field: empty = automatic, `none` = silent, or a PSFX path — with **Choose…** opening the picker in sound mode (search + audio preview). A world setting **Spell sounds** turns all sounds off.
+
+### Changed — Auras look like auras
+
+Lasting self-spells now get aura assets where JB2A Free has them (Armor of Agathys → orbiting ice ring; nature/metal rings, fire/eldritch shields, energy field otherwise), drawn **below** the token at 2× token size so the figure stays visible.
+
+### Changed — Automatic mappings are refreshed
+
+Mappings made by auto-map (name match or generic guess) are re-detected each time the palette opens, so improvements like the aura table reach existing worlds. Mappings saved by hand in the configure dialog are never touched.
+
 ## [0.7.1] — 2026-12-15
 
 ### Fixed — Area spells snap to whole grid squares

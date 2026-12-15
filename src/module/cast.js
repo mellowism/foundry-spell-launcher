@@ -1,5 +1,6 @@
 import { MODULE_ID, getSpellLibrary } from './settings.js';
 import { findSpellItem } from './auto-map.js';
+import { playSpellSounds, distanceFt } from './sound.js';
 
 const PERSIST_PREFIX = `${MODULE_ID}::`;
 
@@ -375,6 +376,7 @@ export async function castSpell(name, opts = {}) {
   // same caster removes the aura.
   if (spell.kind === 'self') {
     if (!shouldPersist(spell, item)) {
+      playSpellSounds(name, spell, item);
       await new Sequence()
         .effect()
           .file(spell.file)
@@ -389,12 +391,14 @@ export async function castSpell(name, opts = {}) {
       ui.notifications.info(game.i18n.format('SPELL_LAUNCHER.Notifications.MarkerRemoved', { name }));
       return;
     }
+    playSpellSounds(name, spell, item);
     await new Sequence()
       .effect()
         .name(seqName)
         .file(spell.file)
         .attachTo(source)
-        .scaleToObject(1.5)
+        .scaleToObject(2)
+        .belowTokens()
         .persist()
       .play();
     return;
@@ -415,6 +419,7 @@ export async function castSpell(name, opts = {}) {
         file: spell.file, placedCenter: geom.center, center, width, height,
         shape: rawShape?.toObject?.() ?? rawShape
       });
+      playSpellSounds(name, spell, item, { distance: distanceFt(source, center) });
       try {
         if (shouldPersist(spell, item)) {
           await playPersistentAt(name, spell.file, center, width, height);
@@ -461,6 +466,7 @@ export async function castSpell(name, opts = {}) {
         docType: placed.documentName,
         origin, tip, lengthPx, direction
       });
+      playSpellSounds(name, spell, item, { distance: lengthPx / ((canvas.dimensions.size / canvas.dimensions.distance) || 1) });
       try {
         await new Sequence()
           .effect()
@@ -498,6 +504,14 @@ export async function castSpell(name, opts = {}) {
   const crosshairToken = crosshairResult?.id
     ? canvas.tokens.get(crosshairResult.id)
     : null;
+
+  // Sounds for the crosshair paths. A marker cast on a token that already
+  // carries it removes the marker instead, so stays silent.
+  const removingMarker = spell.kind === 'marker' && crosshairToken
+    && Sequencer.EffectManager.getEffects({ name: `${PERSIST_PREFIX}${name}::${crosshairToken.id}` }).length > 0;
+  if (!removingMarker) {
+    playSpellSounds(name, spell, item, { distance: distanceFt(source, crosshairToken ?? crosshairResult) });
+  }
 
   switch (spell.kind) {
     case 'range':

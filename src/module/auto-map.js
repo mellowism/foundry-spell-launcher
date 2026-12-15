@@ -268,13 +268,17 @@ export async function autoMapActorSpells(actor) {
   for (const item of spells) {
     if (!item?.name || seen.has(item.name)) continue;
     seen.add(item.name);
-    if (library[item.name]) continue; // already mapped, skip
+    // Mappings chosen by hand (no `auto` flag) are never touched. Automatic
+    // ones are re-detected so improved matching reaches existing worlds.
+    const existing = library[item.name];
+    if (existing && !existing.auto) continue;
 
     const detected = detectMapping(item);
     if (!detected) {
-      results.skipped.push(item.name);
+      if (!existing) results.skipped.push(item.name);
       continue;
     }
+    if (existing && existing.file === detected.file && existing.kind === detected.kind) continue;
     await setSpellMapping(item.name, detected);
     results.mapped.push({ name: item.name, ...detected });
   }
