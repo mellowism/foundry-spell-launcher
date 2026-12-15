@@ -1,5 +1,7 @@
 import { MODULE_ID, SPELL_KINDS, setSpellMapping, removeSpellMapping, getSpellLibrary } from './settings.js';
-import { inferKindFromSpell, findJB2APath, findSpellItem } from './auto-map.js';
+import { inferKindFromSpell, findJB2APath, findSpellItem, detectMapping } from './auto-map.js';
+import { fallbackCandidates, pathExists } from './fallback.js';
+import { openAssetPicker } from './asset-picker.js';
 
 export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2 {
   static DEFAULT_OPTIONS = {
@@ -66,11 +68,11 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
       </div>
       <div class="cfg-row">
         <label for="cfg-file">Sequencer / JB2A asset path</label>
-        <input id="cfg-file" type="text" name="file" value="${file}" placeholder="jb2a.spell_name.color" />
-        <div class="cfg-hint">
-          Use Sequencer Database Viewer to find correct paths.
-          <button type="button" class="cfg-browse">Open Sequencer DB Viewer</button>
+        <div class="cfg-file-row">
+          <input id="cfg-file" type="text" name="file" value="${file}" placeholder="jb2a.spell_name.color" />
+          <button type="button" class="cfg-pick"><i class="fas fa-film"></i> Choose…</button>
         </div>
+        <div class="cfg-hint">Search and preview animations, or type a Sequencer path.</div>
       </div>
       <div class="cfg-actions">
         ${hasExisting ? '<button type="button" class="cfg-delete">Remove mapping</button>' : '<span></span>'}
@@ -92,31 +94,42 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
         ui.notifications.warn(`${this._spellName} not found on ${this._actor.name}.`);
         return;
       }
-      const kind = inferKindFromSpell(item);
-      const file = findJB2APath(this._spellName, kind);
+      const detected = detectMapping(item);
+      const kind = detected?.kind ?? inferKindFromSpell(item);
+      const file = detected?.file ?? null;
       const kindSel = content.querySelector('#cfg-kind');
       const fileInp = content.querySelector('#cfg-file');
       if (kindSel) kindSel.value = kind;
       if (fileInp) fileInp.value = file ?? fileInp.value;
       this._currentKind = kind;
       this._currentFile = file ?? this._currentFile;
-      if (file) {
+      if (detected?.auto === 'name') {
         ui.notifications.info(`Detected: kind=${kind}, file=${file}`);
+      } else if (file) {
+        ui.notifications.info(`No JB2A asset named after "${this._spellName}" — picked a generic one: ${file}`);
       } else {
-        ui.notifications.warn(`Detected kind=${kind} but no JB2A asset matched "${this._spellName}". Browse manually.`);
+        ui.notifications.warn(`Detected kind=${kind} but found no animation. Use Choose… to pick one.`);
       }
     });
 
-    content.querySelector('.cfg-browse')?.addEventListener('click', () => {
-      try {
-        if (typeof Sequencer?.DatabaseViewer?.show === 'function') {
-          Sequencer.DatabaseViewer.show();
-        } else {
-          ui.notifications.error('Sequencer Database Viewer not available.');
+    content.querySelector('.cfg-pick')?.addEventListener('click', () => {
+      const fileInp = content.querySelector('#cfg-file');
+      const kind = content.querySelector('#cfg-kind')?.value ?? this._currentKind;
+      const item = this._actor ? findSpellItem(this._actor, this._spellName) : null;
+      const suggestions = [
+        fileInp?.value?.trim(),
+        findJB2APath(this._spellName, kind),
+        ...(item ? fallbackCandidates(item, kind).filter(pathExists) : [])
+      ].filter(Boolean);
+      openAssetPicker({
+        spellName: this._spellName,
+        current: fileInp?.value?.trim() || null,
+        suggestions: [...new Set(suggestions)],
+        onPick: (path) => {
+          if (fileInp) fileInp.value = path;
+          this._currentFile = path;
         }
-      } catch (e) {
-        console.error(`[${MODULE_ID}] DatabaseViewer error`, e);
-      }
+      });
     });
 
     content.querySelector('.cfg-cancel')?.addEventListener('click', () => this.close());

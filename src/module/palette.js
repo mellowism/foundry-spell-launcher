@@ -25,6 +25,7 @@ function buildActorSpellList(token) {
       name: item.name,
       icon: item.img || 'icons/svg/mystery-man.svg',
       mapped: !!libEntry,
+      guess: libEntry?.auto === 'fallback',
       kind: libEntry?.kind,
       file: libEntry?.file,
       pact
@@ -120,9 +121,11 @@ export class SpellPalette extends foundry.applications.api.ApplicationV2 {
 
     const totalSpells = this._data.groups.reduce((a, g) => a + g.spells.length, 0);
     const unmappedCount = this._data.groups.reduce((a, g) => a + g.spells.filter(s => !s.mapped).length, 0);
+    const guessCount = this._data.groups.reduce((a, g) => a + g.spells.filter(s => s.mapped && s.guess).length, 0);
+    const guessNote = guessCount > 0 ? ` · ${guessCount} generic (≈)` : '';
     const statsHtml = unmappedCount > 0
-      ? `<span class="palette-stats">${unmappedCount} of ${totalSpells} unmapped — right-click a spell to configure</span>`
-      : `<span class="palette-stats all-mapped">All ${totalSpells} spells mapped ✓</span>`;
+      ? `<span class="palette-stats">${unmappedCount} of ${totalSpells} unmapped${guessNote} — right-click a spell to configure</span>`
+      : `<span class="palette-stats all-mapped">All ${totalSpells} spells mapped ✓${guessNote}</span>`;
     const headerHtml = `<div class="palette-header">
       ${statsHtml}
       <div class="palette-header-actions">
@@ -135,8 +138,10 @@ export class SpellPalette extends foundry.applications.api.ApplicationV2 {
     const groupsHtml = this._data.groups.map(group => {
       const cells = group.spells.map(s => {
         const safeName = (s.name ?? '').replace(/"/g, '&quot;');
-        const tooltip = s.mapped ? safeName : `${safeName} — click to configure`;
-        const cls = s.mapped ? 'spell-icon mapped' : 'spell-icon unmapped';
+        const tooltip = !s.mapped
+          ? `${safeName} — click to configure`
+          : s.guess ? `${safeName} — generic animation, right-click to change` : safeName;
+        const cls = s.mapped ? `spell-icon mapped${s.guess ? ' guess' : ''}` : 'spell-icon unmapped';
         return `<button type="button" class="${cls}" data-spell-name="${safeName}" data-mapped="${s.mapped}" data-tooltip="${tooltip}">
           <img src="${s.icon}" alt="${safeName}" onerror="this.src='icons/svg/mystery-man.svg'" />
         </button>`;

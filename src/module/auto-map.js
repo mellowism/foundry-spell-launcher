@@ -1,4 +1,5 @@
 import { MODULE_ID, setSpellMapping, getSpellLibrary } from './settings.js';
+import { findFallbackPath } from './fallback.js';
 
 /**
  * Auto-detect Kind from dnd5e spell metadata. Best-effort heuristic.
@@ -269,15 +270,29 @@ export async function autoMapActorSpells(actor) {
     seen.add(item.name);
     if (library[item.name]) continue; // already mapped, skip
 
-    const kind = inferKindFromSpell(item);
-    const file = findJB2APath(item.name, kind);
-    if (!file) {
+    const detected = detectMapping(item);
+    if (!detected) {
       results.skipped.push(item.name);
       continue;
     }
-    await setSpellMapping(item.name, { kind, file });
-    results.mapped.push({ name: item.name, kind, file });
+    await setSpellMapping(item.name, detected);
+    results.mapped.push({ name: item.name, ...detected });
   }
 
   return results;
+}
+
+/**
+ * Kind + asset for one spell item: a JB2A asset named after the spell if
+ * there is one, otherwise a generic asset picked from the spell's element
+ * or school (see fallback.js). `auto` records which, so the palette can
+ * flag guesses. Returns null if nothing resolves.
+ */
+export function detectMapping(item) {
+  const kind = inferKindFromSpell(item);
+  const named = findJB2APath(item?.name, kind);
+  if (named) return { kind, file: named, auto: 'name' };
+  const fallback = findFallbackPath(item, kind);
+  if (fallback) return { kind, file: fallback, auto: 'fallback' };
+  return null;
 }

@@ -275,19 +275,27 @@
   color: #ffcc66;
   font-weight: normal;
 }
-.spell-launcher-configure .cfg-browse {
-  margin-top: 6px;
+.spell-launcher-configure .cfg-file-row {
+  display: flex;
+  gap: 6px;
+}
+.spell-launcher-configure .cfg-file-row input[type="text"] {
+  flex: 1;
+}
+.spell-launcher-configure .cfg-pick {
+  flex: 0 0 auto;
+  width: auto;
   padding: 4px 10px;
-  background: rgba(60, 60, 60, 0.8);
-  border: 1px solid #555;
-  color: #eee;
+  background: rgba(60, 90, 120, 0.85);
+  border: 1px solid #6ab;
+  color: #fff;
   cursor: pointer;
   border-radius: 3px;
-  font-size: 11px;
+  font-size: 12px;
+  white-space: nowrap;
 }
-.spell-launcher-configure .cfg-browse:hover {
-  border-color: #ffcc66;
-  color: #ffcc66;
+.spell-launcher-configure .cfg-pick:hover {
+  background: rgba(80, 120, 160, 0.95);
 }
 .spell-launcher-configure .cfg-actions {
   display: flex;
@@ -344,4 +352,152 @@
 .spell-launcher-token-button:hover {
   color: #ffcc66;
   border-color: #ffcc66;
+}
+
+/* Asset picker — search + preview over the Sequencer database */
+.spell-launcher-asset-picker .window-content {
+  padding: 0;
+}
+.spell-launcher-asset-picker .ap-shell {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 10px;
+  height: 100%;
+  padding: 8px;
+  box-sizing: border-box;
+  background: rgba(20, 20, 20, 0.94);
+}
+.spell-launcher-asset-picker .ap-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 6px;
+}
+.spell-launcher-asset-picker .ap-section-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #ccc;
+}
+.spell-launcher-asset-picker .ap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.spell-launcher-asset-picker .ap-chip {
+  width: auto;
+  padding: 3px 8px;
+  background: rgba(50, 60, 80, 0.8);
+  border: 1px solid #678;
+  border-radius: 3px;
+  color: #eee;
+  font-family: monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+.spell-launcher-asset-picker .ap-search {
+  width: 100%;
+  padding: 6px 8px;
+  background: rgba(20, 20, 20, 0.9);
+  border: 1px solid #444;
+  border-radius: 3px;
+  color: #eee;
+  box-sizing: border-box;
+}
+.spell-launcher-asset-picker .ap-results {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 1px solid #2a2a2a;
+  border-radius: 3px;
+}
+.spell-launcher-asset-picker .ap-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.spell-launcher-asset-picker .ap-row {
+  padding: 3px 8px;
+  font-family: monospace;
+  font-size: 11px;
+  color: #ccc;
+  cursor: pointer;
+  border-bottom: 1px solid #222;
+}
+.spell-launcher-asset-picker .ap-row:hover,
+.spell-launcher-asset-picker .ap-chip:hover {
+  border-color: #ffcc66;
+  color: #ffcc66;
+}
+.spell-launcher-asset-picker .ap-row.selected,
+.spell-launcher-asset-picker .ap-chip.selected {
+  background: rgba(255, 204, 102, 0.15);
+  color: #ffcc66;
+  border-color: #ffcc66;
+}
+.spell-launcher-asset-picker .ap-empty,
+.spell-launcher-asset-picker .ap-more {
+  padding: 10px;
+  color: #888;
+  font-size: 11px;
+  font-style: italic;
+}
+.spell-launcher-asset-picker .ap-right {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.spell-launcher-asset-picker .ap-preview {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: repeating-conic-gradient(#1a1a1a 0% 25%, #222 0% 50%) 50% / 20px 20px;
+  border: 1px solid #333;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.spell-launcher-asset-picker .ap-preview video {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.spell-launcher-asset-picker .ap-selected-path {
+  font-family: monospace;
+  font-size: 11px;
+  color: #ffcc66;
+  word-break: break-all;
+}
+.spell-launcher-asset-picker .ap-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: auto;
+}
+.spell-launcher-asset-picker .ap-actions button {
+  width: auto;
+  padding: 4px 12px;
+}
+
+/* Palette — spells mapped to a generic (fallback) animation: amber border + "≈" badge */
+.spell-launcher-palette button.spell-icon.mapped.guess {
+  border-color: #c93;
+}
+.spell-launcher-palette button.spell-icon.mapped.guess::after {
+  content: '≈';
+  position: absolute;
+  bottom: -3px;
+  right: -3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #333;
+  color: #ffcc66;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 13px;
+  text-align: center;
+  border: 1px solid #000;
+  pointer-events: none;
+  z-index: 2;
 }

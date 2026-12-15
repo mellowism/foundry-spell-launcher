@@ -2,6 +2,18 @@
 
 All notable changes to Foundry Spell Launcher are documented here.
 
+## [0.6.0] — 2026-12-15
+
+### Added — Generic fallback animations
+
+JB2A Free only ships assets named after a few dozen spells, so name-matching left most spells unmapped (15 of 19 on Balbor). Auto-map now falls back to a generic asset when no spell-named asset exists, picked from the spell's element (damage type, or healing) and then its school, per kind: e.g. fire → fire bolt / fire impact / flames loop, psychic → pink energy strands / fear marker, illusion → purple rune circle. All fallback paths were checked against the JB2A Free 0.9.5 database and are re-checked at runtime, so a missing asset leaves the spell unmapped instead of broken. JB2A Patreon uses the same `jb2a.*` paths, so name-matching simply hits more often there.
+
+Fallback-mapped spells show an amber border and a "≈" badge in the palette; the header counts them. Right-click to replace a guess. Spells you configured by hand are never touched.
+
+### Added — Animation picker
+
+The configure dialog's "Open Sequencer DB Viewer" button is replaced by **Choose…**: a search over the Sequencer database (space-separated words, all must match — "fire cone", "necromancy loop") with a looping video preview. Suggestions for the spell (current, name match, fallbacks) are shown as chips at the top. Double-click or "Use this" fills the asset path.
+
 ## [0.5.0] — 2026-12-12
 
 ### Changed — Foundry v14 + dnd5e 6.x support
