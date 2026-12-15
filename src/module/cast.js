@@ -24,8 +24,10 @@ async function previewSpellTemplate(actor, spellName) {
         return null;
       }
       const regions = await TP.fromActivity(activity);
-      const placed = Array.isArray(regions) ? regions[0] : regions;
-      console.log(`[${MODULE_ID}] template captured via TemplatePlacement`, { docId: placed?.id });
+      const all = (Array.isArray(regions) ? regions : [regions]).filter(Boolean);
+      const placed = all[0];
+      if (placed) placedGroups.set(placed, all);
+      console.log(`[${MODULE_ID}] template captured via TemplatePlacement`, { docIds: all.map(d => d?.id) });
       return placed ?? null;
     } catch (e) {
       console.error(`[${MODULE_ID}] TemplatePlacement failed`, e);
@@ -33,6 +35,50 @@ async function previewSpellTemplate(actor, spellName) {
     }
   }
   return previewSpellTemplateV13(actor, spellName);
+}
+
+/** Placed template doc → every doc dnd5e created in the same placement. */
+const placedGroups = new WeakMap();
+
+/**
+ * Remove the template(s) dnd5e placed for a cast, after `delayMs` so the
+ * animation is visible first. Deletes through the scene (Region or
+ * MeasuredTemplate), checks they are gone and tries once more if not;
+ * failures are logged instead of being swallowed.
+ */
+function removePlacedTemplates(placed, delayMs) {
+  const docs = placedGroups.get(placed) ?? [placed];
+  const scene = placed?.parent ?? canvas?.scene;
+  const byType = new Map();
+  for (const d of docs) {
+    if (!d?.id || !d.documentName) continue;
+    if (!byType.has(d.documentName)) byType.set(d.documentName, []);
+    byType.get(d.documentName).push(d.id);
+  }
+  const remaining = () => [...byType].flatMap(([type, ids]) =>
+    ids.filter(id => scene?.getEmbeddedCollection?.(type)?.has(id)).map(id => [type, id]));
+  const attempt = async (label) => {
+    const left = remaining();
+    if (!left.length) return true;
+    for (const [type, ids] of byType) {
+      const stillThere = ids.filter(id => left.some(([t, i]) => t === type && i === id));
+      if (!stillThere.length) continue;
+      try {
+        await scene.deleteEmbeddedDocuments(type, stillThere);
+      } catch (e) {
+        console.warn(`[${MODULE_ID}] removing placed ${type} failed (${label})`, e);
+      }
+    }
+    return remaining().length === 0;
+  };
+  setTimeout(async () => {
+    if (await attempt('first try')) return;
+    setTimeout(async () => {
+      if (!(await attempt('retry'))) {
+        console.warn(`[${MODULE_ID}] placed template still on the scene`, remaining());
+      }
+    }, 1000);
+  }, delayMs);
 }
 
 /** Find the activity on a spell item that defines an area template. */
@@ -434,9 +480,7 @@ export async function castSpell(name, opts = {}) {
       } catch (e) {
         console.error(`[${MODULE_ID}] area marker play() threw`, e);
       }
-      setTimeout(() => {
-        try { placed.delete?.(); } catch (_) { /* ignore */ }
-      }, 300);
+      removePlacedTemplates(placed, 300);
       return;
     }
     console.log(`[${MODULE_ID}] area marker: template unavailable, falling back to crosshair`);
@@ -480,9 +524,7 @@ export async function castSpell(name, opts = {}) {
         console.error(`[${MODULE_ID}] cone animation play() threw`, e);
       }
       // Brief delay so the animation is visible before the template vanishes.
-      setTimeout(() => {
-        try { placed.delete?.(); } catch (_) { /* ignore */ }
-      }, 1500);
+      removePlacedTemplates(placed, 1500);
       return;
     }
     console.log(`[${MODULE_ID}] cone: template preview unavailable, falling back to crosshair`);

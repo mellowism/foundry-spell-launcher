@@ -2,6 +2,12 @@
 
 All notable changes to Foundry Spell Launcher are documented here.
 
+## [0.8.1] — 2026-12-15
+
+### Fixed — Placed area templates are removed
+
+After an area spell was placed, dnd5e's highlighted area stayed on the scene at its unsnapped position, next to the grid-snapped animation (Entangle placed between squares showed the pink area half a square off the vines). The removal was an un-awaited `delete()` inside a `try`, so any failure was silent, and only the first of the placed documents was targeted. Now every document from the placement is deleted through the scene, the result is checked, it is retried once after a second, and failures are logged. Applies to cones too.
+
 ## [0.8.0] — 2026-12-15
 
 ### Added — Spell sounds (PSFX)
