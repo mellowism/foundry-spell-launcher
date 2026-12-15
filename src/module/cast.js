@@ -23,7 +23,7 @@ async function previewSpellTemplate(actor, spellName) {
         console.warn(`[${MODULE_ID}] previewSpellTemplate: no activity with a template`, { actor: actor?.name, spellName });
         return null;
       }
-      const regions = await TP.fromActivity(activity);
+      const regions = await withWholeSquareSnapping(() => TP.fromActivity(activity));
       const all = (Array.isArray(regions) ? regions : [regions]).filter(Boolean);
       const placed = all[0];
       if (placed) placedGroups.set(placed, all);
@@ -35,6 +35,60 @@ async function previewSpellTemplate(actor, spellName) {
     }
   }
   return previewSpellTemplateV13(actor, spellName);
+}
+
+/**
+ * Whole-square origin for a template shape being placed, or null to leave
+ * Foundry's default. Rectangles put their top-left corner on a grid
+ * intersection; circles centre on an intersection when they are an even
+ * number of squares across (Moonbeam, 10 ft) and on a square's centre when
+ * odd. Cones, lines and emanations keep the default.
+ */
+function wholeSquareOrigin(shape, position) {
+  const grid = canvas?.grid;
+  const M = CONST.GRID_SNAPPING_MODES;
+  if (!grid?.isSquare || !M) return null;
+  if (shape?.type === 'rectangle') return grid.getSnappedPoint(position, { mode: M.VERTEX });
+  if (shape?.type === 'circle' && Number.isFinite(shape.radius)) {
+    const squares = Math.round((2 * shape.radius) / grid.size);
+    return grid.getSnappedPoint(position, { mode: squares % 2 === 0 ? M.VERTEX : M.CENTER });
+  }
+  return null;
+}
+
+/**
+ * Run `fn` (a dnd5e template placement) with whole-square snapping while
+ * the area follows the cursor. Foundry's placement snaps to half squares
+ * and highlights every square the area touches, so a 20 ft square placed
+ * half a square off lights up 5×5 squares. Hooks Foundry's `onMove` option
+ * of RegionLayer#placeRegions for the duration of the call; Shift still
+ * places freely.
+ */
+async function withWholeSquareSnapping(fn) {
+  const layer = canvas?.regions;
+  if (typeof layer?.placeRegions !== 'function' || !canvas?.grid?.isSquare) return fn();
+  const hadOwn = Object.prototype.hasOwnProperty.call(layer, 'placeRegions');
+  const original = layer.placeRegions;
+  layer.placeRegions = function (data, options = {}) {
+    const innerOnMove = options.onMove;
+    return original.call(this, data, {
+      ...options,
+      onMove: (ctx) => {
+        if (innerOnMove?.(ctx) === false) return false;
+        if (!ctx.snap) return undefined;
+        const origin = wholeSquareOrigin(ctx.shape, ctx.position);
+        if (!origin) return undefined;
+        ctx.shape.move(origin, { snap: false });
+        return false;
+      }
+    });
+  };
+  try {
+    return await fn();
+  } finally {
+    if (hadOwn) layer.placeRegions = original;
+    else delete layer.placeRegions;
+  }
 }
 
 /** Placed template doc → every doc dnd5e created in the same placement. */

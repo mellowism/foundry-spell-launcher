@@ -2,6 +2,14 @@
 
 All notable changes to Foundry Spell Launcher are documented here.
 
+## [0.8.2] — 2026-12-15
+
+### Fixed — Area placement snaps to whole squares while you place it
+
+Foundry's region placement (used by dnd5e 6 for spell areas) snaps to half squares and highlights every square the area touches, so a 20 ft Entangle held half a square off lit up 5×5 squares during placement. While a spell area is being placed, the launcher now hooks the placement's `onMove` and snaps to whole squares: squares and cubes put their corner on a grid intersection; circles centre on an intersection when an even number of squares across (Moonbeam) and on a square's centre when odd. Cones, lines and emanations are unchanged. Hold Shift to place freely. Square grids only.
+
+0.8.1's template-removal change addressed a different symptom (the area was in fact always removed); it is kept as a harmless hardening.
+
 ## [0.8.1] — 2026-12-15
 
 ### Fixed — Placed area templates are removed
