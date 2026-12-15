@@ -2,6 +2,28 @@
 
 All notable changes to Foundry Spell Launcher are documented here.
 
+## [0.7.0] — 2026-12-15
+
+### Fixed — Area spells fill their real area
+
+Marker spells were scaled to the crosshair (one grid square), so Entangle's 20 ft square showed as ~5 ft. Marker spells with an area now use dnd5e's own template placement (same as cones): place the area at its true size and shape, the animation fills it, the template is removed. Without a placeable template the crosshair path sizes the effect from the spell's area data. Spells without an area (Hex, Hunter's Mark) still use the crosshair and attach to a token.
+
+### Changed — Persistence follows the spell's duration
+
+Whether a marker stays on the map now follows the spell's duration: instantaneous spells (Shatter) play once, lasting ones (Entangle, Moonbeam) stay. Override per spell in the configure dialog ("Stays on the map": Auto / Yes / No).
+
+### Added — Auras that follow the caster
+
+Self-spells that last (Armor of Agathys, Mirror Image) now stay as an aura attached to the caster and move with the token. Casting again on the same caster removes it; it also shows under Effects.
+
+### Added — Move persistent effects
+
+The Effects dialog has a Move button for effects placed on the map (Moonbeam): pick a new spot with the crosshair and the effect is replayed there at the same size. Effects attached to a token follow the token and have no Move button. Token-attached effects are now labelled with the token's name.
+
+### Changed — Palette search
+
+The "All N spells mapped" line is replaced by a search field: matching spells glow, the rest fade. Enter casts when exactly one spell matches; Escape clears, then leaves the field. Only an "N unmapped" note remains when something is unmapped.
+
 ## [0.6.0] — 2026-12-15
 
 ### Added — Generic fallback animations

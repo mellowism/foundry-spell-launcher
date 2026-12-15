@@ -66,6 +66,99 @@ function templateGeometry(doc) {
   };
 }
 
+/**
+ * Centre and pixel size of a placed area template (sphere, cube, cylinder,
+ * square, ...). v14 Region shapes: circle/ellipse (x, y = centre, radius),
+ * rectangle (x, y + width/height, anchorX/anchorY say which point x, y is),
+ * polygon (flat points array). v13 MeasuredTemplate: circle = centre +
+ * radius, rect = corner + diagonal.
+ */
+function areaGeometry(doc) {
+  const dims = canvas?.dimensions;
+  const ppu = dims ? dims.size / dims.distance : 1;
+  const shape = doc?.shapes?.[0];
+  if (shape) {
+    if (Number.isFinite(shape.radius)) {
+      return { center: { x: shape.x, y: shape.y }, width: shape.radius * 2, height: shape.radius * 2 };
+    }
+    if (Number.isFinite(shape.radiusX) && Number.isFinite(shape.radiusY)) {
+      return { center: { x: shape.x, y: shape.y }, width: shape.radiusX * 2, height: shape.radiusY * 2 };
+    }
+    if (Number.isFinite(shape.width) && Number.isFinite(shape.height)) {
+      const ax = shape.anchorX ?? 0;
+      const ay = shape.anchorY ?? 0;
+      return {
+        center: { x: shape.x + shape.width * (0.5 - ax), y: shape.y + shape.height * (0.5 - ay) },
+        width: shape.width,
+        height: shape.height
+      };
+    }
+    const pts = shape.points;
+    if (Array.isArray(pts) && pts.length >= 4) {
+      const xs = pts.filter((_, i) => i % 2 === 0);
+      const ys = pts.filter((_, i) => i % 2 === 1);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      return { center: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }, width: maxX - minX, height: maxY - minY };
+    }
+  }
+  // v13 MeasuredTemplate
+  const t = doc?.t ?? doc?.shape?.type;
+  const distPx = (doc?.distance ?? 5) * ppu;
+  if (t === 'rect') {
+    const side = distPx / Math.SQRT2;
+    return { center: { x: (doc.x ?? 0) + side / 2, y: (doc.y ?? 0) + side / 2 }, width: side, height: side };
+  }
+  return { center: { x: doc?.x ?? 0, y: doc?.y ?? 0 }, width: distPx * 2, height: distPx * 2 };
+}
+
+/**
+ * Pixel size of a spell's area from its item data, for the crosshair path
+ * (no template placed). Radius shapes double; square/cube use the side.
+ * Returns null when the spell defines no area.
+ */
+function areaSizeFromItem(item) {
+  const tpl = findTemplateActivity(item)?.target?.template ?? item?.system?.target?.template;
+  const size = Number(tpl?.size);
+  if (!tpl?.type || !Number.isFinite(size) || size <= 0) return null;
+  const dims = canvas?.dimensions;
+  const ppu = dims ? dims.size / dims.distance : 1;
+  const radial = ['sphere', 'cylinder', 'radius', 'circle', 'emanation'].includes(String(tpl.type));
+  return size * ppu * (radial ? 2 : 1);
+}
+
+/**
+ * Whether a marker/self spell stays on the map. Explicit per-spell setting
+ * wins; otherwise follow the spell's duration (instantaneous = one-shot).
+ * Without an item to read, markers persist and self-spells don't (the
+ * pre-0.7 behaviour).
+ */
+function shouldPersist(spell, item) {
+  if (typeof spell.persist === 'boolean') return spell.persist;
+  const units = item?.system?.duration?.units;
+  if (units) return units !== 'inst';
+  return spell.kind === 'marker';
+}
+
+/**
+ * Play a persistent, named effect at a location with an explicit pixel
+ * size. The size is stored in the effect name so "Move" in the Effects
+ * dialog can replay it elsewhere at the same size.
+ */
+export async function playPersistentAt(spellName, file, center, widthPx, heightPx = widthPx) {
+  const w = Math.round(widthPx);
+  const h = Math.round(heightPx);
+  const seqName = `${PERSIST_PREFIX}${spellName}::${Math.round(center.x)},${Math.round(center.y)}::${w}x${h}`;
+  await new Sequence()
+    .effect()
+      .name(seqName)
+      .file(file)
+      .atLocation(center)
+      .size({ width: w, height: h })
+      .persist()
+    .play();
+}
+
 /** Foundry v13 / dnd5e 5.x path (AbilityTemplate + MeasuredTemplate). */
 async function previewSpellTemplateV13(actor, spellName) {
   try {
@@ -256,15 +349,72 @@ export async function castSpell(name, opts = {}) {
     return;
   }
 
-  // Self-kind: animation on caster, no crosshair needed
+  const item = findSpellItem(source?.actor, name);
+
+  // Self-kind: animation on caster, no crosshair needed. Spells that last
+  // (Armor of Agathys, Mirror Image) become an aura attached to the caster:
+  // Sequencer moves attached effects with the token. Casting again on the
+  // same caster removes the aura.
   if (spell.kind === 'self') {
+    if (!shouldPersist(spell, item)) {
+      await new Sequence()
+        .effect()
+          .file(spell.file)
+          .attachTo(source)
+          .scaleToObject(1.5)
+        .play();
+      return;
+    }
+    const seqName = `${PERSIST_PREFIX}${name}::${source.id}`;
+    if (Sequencer.EffectManager.getEffects({ name: seqName }).length) {
+      await Sequencer.EffectManager.endEffects({ name: seqName });
+      ui.notifications.info(game.i18n.format('SPELL_LAUNCHER.Notifications.MarkerRemoved', { name }));
+      return;
+    }
     await new Sequence()
       .effect()
+        .name(seqName)
         .file(spell.file)
         .attachTo(source)
         .scaleToObject(1.5)
+        .persist()
       .play();
     return;
+  }
+
+  // Area markers (Entangle, Moonbeam, Shatter): place dnd5e's own area
+  // template so the size and shape match the spell, then fill it with the
+  // animation. The template is removed afterwards; the animation marks the
+  // area. Spells without an area (Hex, Hunter's Mark) use the crosshair.
+  if (spell.kind === 'marker' && findTemplateActivity(item)) {
+    const placed = await previewSpellTemplate(source?.actor, name);
+    if (placed) {
+      const { center, width, height } = areaGeometry(placed);
+      const rawShape = placed.shapes?.[0];
+      console.log(`[${MODULE_ID}] area marker`, {
+        file: spell.file, center, width, height,
+        shape: rawShape?.toObject?.() ?? rawShape
+      });
+      try {
+        if (shouldPersist(spell, item)) {
+          await playPersistentAt(name, spell.file, center, width, height);
+        } else {
+          await new Sequence()
+            .effect()
+              .file(spell.file)
+              .atLocation(center)
+              .size({ width, height })
+            .play();
+        }
+      } catch (e) {
+        console.error(`[${MODULE_ID}] area marker play() threw`, e);
+      }
+      setTimeout(() => {
+        try { placed.delete?.(); } catch (_) { /* ignore */ }
+      }, 300);
+      return;
+    }
+    console.log(`[${MODULE_ID}] area marker: template unavailable, falling back to crosshair`);
   }
 
   // Cone-kind: use dnd5e's AbilityTemplate preview when available — gives
@@ -379,7 +529,22 @@ export async function castSpell(name, opts = {}) {
     case 'marker': {
       // If crosshair hit a token, attach the marker to the token so it
       // follows when moved (Hunter's Mark on a fleeing enemy). Otherwise
-      // anchor at the clicked location (Moonbeam, Entangle).
+      // anchor at the clicked location, sized to the spell's area if it has
+      // one. Casting again on the same token removes the marker.
+      const areaPx = crosshairToken ? null : areaSizeFromItem(item);
+      const persist = shouldPersist(spell, item);
+      if (!persist) {
+        const seq = new Sequence().effect().file(spell.file);
+        if (crosshairToken) seq.attachTo(crosshairToken).scaleToObject(1.5);
+        else if (areaPx) seq.atLocation(crosshairResult).size(areaPx);
+        else seq.atLocation(crosshairResult).scaleToObject(1.5);
+        await seq.play();
+        return;
+      }
+      if (!crosshairToken && areaPx) {
+        await playPersistentAt(name, spell.file, crosshairResult, areaPx);
+        return;
+      }
       const anchorId = crosshairToken?.id
         ?? `${Math.round(crosshairResult.x ?? 0)},${Math.round(crosshairResult.y ?? 0)}`;
       const seqName = `${PERSIST_PREFIX}${name}::${anchorId}`;

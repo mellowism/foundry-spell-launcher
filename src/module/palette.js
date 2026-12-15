@@ -119,15 +119,14 @@ export class SpellPalette extends foundry.applications.api.ApplicationV2 {
       return msg;
     }
 
-    const totalSpells = this._data.groups.reduce((a, g) => a + g.spells.length, 0);
     const unmappedCount = this._data.groups.reduce((a, g) => a + g.spells.filter(s => !s.mapped).length, 0);
-    const guessCount = this._data.groups.reduce((a, g) => a + g.spells.filter(s => s.mapped && s.guess).length, 0);
-    const guessNote = guessCount > 0 ? ` · ${guessCount} generic (≈)` : '';
-    const statsHtml = unmappedCount > 0
-      ? `<span class="palette-stats">${unmappedCount} of ${totalSpells} unmapped${guessNote} — right-click a spell to configure</span>`
-      : `<span class="palette-stats all-mapped">All ${totalSpells} spells mapped ✓${guessNote}</span>`;
+    const unmappedHtml = unmappedCount > 0
+      ? `<span class="palette-unmapped" data-tooltip="Click or right-click a grey spell to configure it">${unmappedCount} unmapped</span>`
+      : '';
+    const query = (this._query ?? '').replace(/"/g, '&quot;');
     const headerHtml = `<div class="palette-header">
-      ${statsHtml}
+      <input type="search" class="palette-search" placeholder="Search spells… (Enter casts a single match)" value="${query}" autocomplete="off" />
+      ${unmappedHtml}
       <div class="palette-header-actions">
         <button type="button" class="palette-manage-effects" data-tooltip="Manage persistent spell effects on this scene">
           <i class="fas fa-list"></i> Effects
@@ -155,8 +154,51 @@ export class SpellPalette extends foundry.applications.api.ApplicationV2 {
     return `<div class="palette-shell">${headerHtml}${groupsHtml}</div>`;
   }
 
+  /**
+   * Highlight spells whose name contains the query and dim the rest.
+   * Returns the matching buttons.
+   */
+  _applySearch(content) {
+    const q = (this._query ?? '').trim().toLowerCase();
+    const matches = [];
+    content.querySelectorAll('button[data-spell-name]').forEach(btn => {
+      const hit = !!q && btn.dataset.spellName.toLowerCase().includes(q);
+      btn.classList.toggle('search-hit', hit);
+      btn.classList.toggle('search-dim', !!q && !hit);
+      if (hit) matches.push(btn);
+    });
+    return matches;
+  }
+
   async _replaceHTML(html, content) {
     content.innerHTML = html;
+
+    const search = content.querySelector('.palette-search');
+    if (search) {
+      search.addEventListener('input', () => {
+        this._query = search.value;
+        this._applySearch(content);
+      });
+      search.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          const matches = this._applySearch(content);
+          if (matches.length === 1) matches[0].click();
+        } else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (search.value) {
+            search.value = '';
+            this._query = '';
+            this._applySearch(content);
+          } else {
+            search.blur();
+          }
+        }
+      });
+      this._applySearch(content);
+      search.focus();
+    }
 
     content.querySelector('.palette-manage-effects')?.addEventListener('click', async (ev) => {
       ev.preventDefault();

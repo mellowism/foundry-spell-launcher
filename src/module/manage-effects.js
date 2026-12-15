@@ -1,4 +1,5 @@
 import { MODULE_ID } from './settings.js';
+import { playPersistentAt } from './cast.js';
 
 const PERSIST_PREFIX = `${MODULE_ID}::`;
 
@@ -17,11 +18,19 @@ function listOurPersistentEffects() {
     .map(e => {
       const name = e?.data?.name ?? e?.name ?? '';
       const parts = name.split('::');
-      // foundry-spell-launcher::SpellName::id-or-coords
+      // foundry-spell-launcher::SpellName::tokenId-or-"x,y"[::WxH]
       const spellName = parts[1] ?? 'Unknown';
-      const locationLabel = parts[2] ?? '';
+      const anchor = parts[2] ?? '';
+      const onLocation = anchor.includes(',');
+      const [w, h] = String(parts[3] ?? '').split('x').map(Number);
+      const tokenName = onLocation ? null : canvas?.tokens?.get(anchor)?.name;
+      const locationLabel = onLocation ? 'on map' : (tokenName ? `on ${tokenName}` : anchor);
       const file = e?.data?.file ?? e?.file ?? '';
-      return { seqName: name, spellName, locationLabel, file };
+      return {
+        seqName: name, spellName, locationLabel, file, onLocation,
+        width: Number.isFinite(w) ? w : null,
+        height: Number.isFinite(h) ? h : null
+      };
     });
 }
 
@@ -31,6 +40,32 @@ async function endEffectByName(name) {
   } catch (e) {
     console.error(`[${MODULE_ID}] endEffects failed for ${name}`, e);
   }
+}
+
+/**
+ * Move a location-anchored effect (Moonbeam, Entangle): pick a new spot
+ * with the crosshair, end the old effect and replay it there at the same
+ * size. Token-attached effects follow their token and are never moved.
+ */
+async function moveEffect(eff) {
+  if (!eff.file) {
+    ui.notifications.warn(`Cannot move ${eff.spellName}: unknown animation file.`);
+    return false;
+  }
+  let target;
+  try {
+    target = await Sequencer.Crosshair.show({ icon: { texture: 'icons/svg/target.svg' } });
+  } catch (e) {
+    console.error(`[${MODULE_ID}] move crosshair error`, e);
+    return false;
+  }
+  if (!target) return false;
+  const grid = canvas?.dimensions?.size ?? 100;
+  const width = eff.width ?? grid * 1.5;
+  const height = eff.height ?? width;
+  await endEffectByName(eff.seqName);
+  await playPersistentAt(eff.spellName, eff.file, { x: target.x, y: target.y }, width, height);
+  return true;
 }
 
 export class ManageEffectsDialog extends foundry.applications.api.ApplicationV2 {
@@ -64,6 +99,9 @@ export class ManageEffectsDialog extends foundry.applications.api.ApplicationV2 
       return `<div class="mfx-row" data-index="${i}">
         <div class="mfx-name">${safeSpell}</div>
         <div class="mfx-loc">${safeLoc}</div>
+        ${e.onLocation
+          ? '<button type="button" class="mfx-move" data-tooltip="Move this effect"><i class="fas fa-arrows-alt"></i></button>'
+          : '<span></span>'}
         <button type="button" class="mfx-remove" data-tooltip="Remove this effect">×</button>
       </div>`;
     }).join('');
@@ -81,6 +119,17 @@ export class ManageEffectsDialog extends foundry.applications.api.ApplicationV2 
     content.innerHTML = html;
     content.querySelectorAll('.mfx-row').forEach(row => {
       const idx = Number(row.dataset.index);
+      row.querySelector('.mfx-move')?.addEventListener('click', async (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const eff = this._effects[idx];
+        if (!eff) return;
+        this.minimize?.();
+        const moved = await moveEffect(eff);
+        if (moved) ui.notifications.info(`Moved ${eff.spellName}`);
+        await this.maximize?.();
+        await this._reload();
+      });
       const removeBtn = row.querySelector('.mfx-remove');
       removeBtn?.addEventListener('click', async (ev) => {
         ev.preventDefault();

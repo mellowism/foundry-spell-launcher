@@ -29,6 +29,7 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
     this._actor = options.actor ?? null;
     this._currentKind = existing?.kind ?? 'range';
     this._currentFile = existing?.file ?? '';
+    this._currentPersist = typeof existing?.persist === 'boolean' ? String(existing.persist) : 'auto';
     this._onSaved = options.onSaved ?? null;
   }
 
@@ -38,6 +39,12 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
       return `<option value="${k}"${sel}>${k}</option>`;
     }).join('');
     const file = this._currentFile.replace(/"/g, '&quot;');
+    const persistOptions = [
+      ['auto', 'Auto — from the spell\'s duration'],
+      ['true', 'Yes — stays until removed'],
+      ['false', 'No — plays once']
+    ].map(([v, label]) => `<option value="${v}"${v === this._currentPersist ? ' selected' : ''}>${label}</option>`).join('');
+    const showPersist = ['marker', 'self'].includes(this._currentKind);
     const hasExisting = !!getSpellLibrary()[this._spellName];
     const hasActor = !!this._actor;
 
@@ -64,6 +71,14 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
           <strong>teleport</strong> = poof + move caster (Misty Step) ·
           <strong>melee</strong> = on target token (Cure Wounds, Shocking Grasp) ·
           <strong>self</strong> = on caster, no click target (Bless, Mage Armor)
+        </div>
+      </div>
+      <div class="cfg-row cfg-persist-row"${showPersist ? '' : ' hidden'}>
+        <label for="cfg-persist">Stays on the map</label>
+        <select id="cfg-persist" name="persist">${persistOptions}</select>
+        <div class="cfg-hint">
+          Markers stay where they land; self-spells become an aura that follows the caster.
+          Remove or move them under <strong>Effects</strong>.
         </div>
       </div>
       <div class="cfg-row">
@@ -101,6 +116,7 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
       const fileInp = content.querySelector('#cfg-file');
       if (kindSel) kindSel.value = kind;
       if (fileInp) fileInp.value = file ?? fileInp.value;
+      kindSel?.dispatchEvent(new Event('change'));
       this._currentKind = kind;
       this._currentFile = file ?? this._currentFile;
       if (detected?.auto === 'name') {
@@ -132,6 +148,13 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
       });
     });
 
+    const kindSelect = content.querySelector('#cfg-kind');
+    const syncPersistRow = () => {
+      const row = content.querySelector('.cfg-persist-row');
+      if (row) row.hidden = !['marker', 'self'].includes(kindSelect?.value);
+    };
+    kindSelect?.addEventListener('change', syncPersistRow);
+
     content.querySelector('.cfg-cancel')?.addEventListener('click', () => this.close());
 
     content.querySelector('.cfg-delete')?.addEventListener('click', async () => {
@@ -153,7 +176,10 @@ export class SpellConfigureDialog extends foundry.applications.api.ApplicationV2
         ui.notifications.warn('Asset path is required.');
         return;
       }
-      await setSpellMapping(this._spellName, { kind, file });
+      const persistRaw = content.querySelector('#cfg-persist')?.value ?? 'auto';
+      const mapping = { kind, file };
+      if (['marker', 'self'].includes(kind) && persistRaw !== 'auto') mapping.persist = persistRaw === 'true';
+      await setSpellMapping(this._spellName, mapping);
       ui.notifications.info(`Saved ${this._spellName} as kind=${kind}`);
       await this.close();
       this._onSaved?.();
