@@ -2,6 +2,12 @@
 
 All notable changes to Foundry Spell Launcher are documented here.
 
+## [0.7.1] — 2026-12-15
+
+### Fixed — Area spells snap to whole grid squares
+
+dnd5e's template placement also allows half-square positions, so a 20 ft Entangle could cover half squares. On square grids, area animations now snap their top-left corner to the nearest grid intersection (even-sized areas sit on an intersection, odd-sized ones on a square's centre). Applies to placed areas, the crosshair fallback and Move. Gridless and hex scenes are unchanged.
+
 ## [0.7.0] — 2026-12-15
 
 ### Fixed — Area spells fill their real area

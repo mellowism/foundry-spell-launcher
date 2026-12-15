@@ -128,6 +128,24 @@ function areaSizeFromItem(item) {
 }
 
 /**
+ * Snap an area to whole grid squares on a square grid: the area's top-left
+ * corner goes to the nearest grid intersection. For areas a whole number of
+ * squares wide this puts even-sized areas (10 ft Moonbeam, 20 ft Entangle)
+ * on an intersection and odd-sized ones on a square's centre. dnd5e's own
+ * placement also allows half-square positions. Gridless and hex scenes are
+ * left alone.
+ */
+export function snapAreaToGrid(center, width, height = width) {
+  const grid = canvas?.dimensions?.size;
+  const square = canvas?.grid?.type === CONST.GRID_TYPES.SQUARE;
+  if (!grid || !square) return center;
+  const snap = (v) => Math.round(v / grid) * grid;
+  const left = snap(center.x - width / 2);
+  const top = snap(center.y - height / 2);
+  return { x: left + width / 2, y: top + height / 2 };
+}
+
+/**
  * Whether a marker/self spell stays on the map. Explicit per-spell setting
  * wins; otherwise follow the spell's duration (instantaneous = one-shot).
  * Without an item to read, markers persist and self-spells don't (the
@@ -389,10 +407,12 @@ export async function castSpell(name, opts = {}) {
   if (spell.kind === 'marker' && findTemplateActivity(item)) {
     const placed = await previewSpellTemplate(source?.actor, name);
     if (placed) {
-      const { center, width, height } = areaGeometry(placed);
+      const geom = areaGeometry(placed);
+      const { width, height } = geom;
+      const center = snapAreaToGrid(geom.center, width, height);
       const rawShape = placed.shapes?.[0];
       console.log(`[${MODULE_ID}] area marker`, {
-        file: spell.file, center, width, height,
+        file: spell.file, placedCenter: geom.center, center, width, height,
         shape: rawShape?.toObject?.() ?? rawShape
       });
       try {
@@ -536,13 +556,13 @@ export async function castSpell(name, opts = {}) {
       if (!persist) {
         const seq = new Sequence().effect().file(spell.file);
         if (crosshairToken) seq.attachTo(crosshairToken).scaleToObject(1.5);
-        else if (areaPx) seq.atLocation(crosshairResult).size(areaPx);
+        else if (areaPx) seq.atLocation(snapAreaToGrid(crosshairResult, areaPx)).size(areaPx);
         else seq.atLocation(crosshairResult).scaleToObject(1.5);
         await seq.play();
         return;
       }
       if (!crosshairToken && areaPx) {
-        await playPersistentAt(name, spell.file, crosshairResult, areaPx);
+        await playPersistentAt(name, spell.file, snapAreaToGrid(crosshairResult, areaPx), areaPx);
         return;
       }
       const anchorId = crosshairToken?.id

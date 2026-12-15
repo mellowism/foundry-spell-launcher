@@ -1,5 +1,5 @@
 import { MODULE_ID } from './settings.js';
-import { playPersistentAt } from './cast.js';
+import { playPersistentAt, snapAreaToGrid } from './cast.js';
 
 const PERSIST_PREFIX = `${MODULE_ID}::`;
 
@@ -64,7 +64,8 @@ async function moveEffect(eff) {
   const width = eff.width ?? grid * 1.5;
   const height = eff.height ?? width;
   await endEffectByName(eff.seqName);
-  await playPersistentAt(eff.spellName, eff.file, { x: target.x, y: target.y }, width, height);
+  const center = snapAreaToGrid({ x: target.x, y: target.y }, width, height);
+  await playPersistentAt(eff.spellName, eff.file, center, width, height);
   return true;
 }
 
