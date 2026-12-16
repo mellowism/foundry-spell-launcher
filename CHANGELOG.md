@@ -2,6 +2,14 @@
 
 All notable changes to Mellow Spell Launcher (until 0.8.4: Foundry Spell Launcher) are documented here.
 
+## [0.9.1] — 2026-12-16
+
+### Added
+- The GM gets a message at start-up when neither JB2A (free) nor JB2A Patreon is active, since no animation can play without one of them.
+
+### Changed
+- README rewritten for a first-time user: requirements (JB2A in practice), how to cast, mapping, lasting effects.
+
 ## [0.9.0] — 2026-12-16
 
 ### Changed — new name: Mellow Spell Launcher
