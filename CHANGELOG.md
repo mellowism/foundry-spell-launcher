@@ -2,6 +2,11 @@
 
 All notable changes to Foundry Spell Launcher are documented here.
 
+## [0.8.4] — 2026-12-16
+
+### Changed — ready to share
+Manifest: Spell Launcher is declared for the **dnd5e** system (5.0+), since it reads dnd5e activities and spell data. **PSFX** (sounds) is now listed as recommended next to JB2A; Sequencer stays required.
+
 ## [0.8.3] — 2026-12-16
 
 ### Added — API for other modules
