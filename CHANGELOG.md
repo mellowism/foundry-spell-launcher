@@ -2,6 +2,11 @@
 
 All notable changes to Foundry Spell Launcher are documented here.
 
+## [0.8.3] — 2026-12-16
+
+### Added — API for other modules
+`game.modules.get("foundry-spell-launcher").api.openPalette(token, position?)` opens (or closes) the spell palette for a token. foundry-table-mode's token menu uses it for its **Spells** entry, since that menu replaces the token HUD where the palette button lives.
+
 ## [0.8.2] — 2026-12-15
 
 ### Fixed — Area placement snaps to whole squares while you place it
