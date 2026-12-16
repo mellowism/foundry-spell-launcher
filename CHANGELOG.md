@@ -1,6 +1,15 @@
 # Changelog
 
-All notable changes to Foundry Spell Launcher are documented here.
+All notable changes to Mellow Spell Launcher (until 0.8.4: Foundry Spell Launcher) are documented here.
+
+## [0.9.0] — 2026-12-16
+
+### Changed — new name: Mellow Spell Launcher
+The module is now **Mellow Spell Launcher**, id `mellow-spell-launcher`, repo `github.com/mellowism/mellow-spell-launcher`. Foundry sees it as a new module:
+1. Uninstall *Foundry Spell Launcher*.
+2. Install from `https://raw.githubusercontent.com/mellowism/mellow-spell-launcher/main/module.json` and enable it in the world.
+
+On the first load the GM's client copies the old **spell library** (hand-saved mappings included) and the **sounds** setting over. Lasting effects cast with the old version still show in **Effects** and can be removed there. For other modules: `game.modules.get("mellow-spell-launcher").api.openPalette(...)`.
 
 ## [0.8.4] — 2026-12-16
 

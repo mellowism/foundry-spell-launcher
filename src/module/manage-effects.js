@@ -1,7 +1,8 @@
 import { MODULE_ID } from './settings.js';
 import { playPersistentAt, snapAreaToGrid } from './cast.js';
 
-const PERSIST_PREFIX = `${MODULE_ID}::`;
+// Effects cast before the rename (0.8.x) carry the old id; list them too so they can be removed.
+const PERSIST_PREFIXES = [`${MODULE_ID}::`, 'foundry-spell-launcher::'];
 
 /**
  * List active spell-launcher persistent effects with parsed metadata.
@@ -13,12 +14,12 @@ function listOurPersistentEffects() {
   return all
     .filter(e => {
       const n = e?.data?.name ?? e?.name ?? '';
-      return String(n).startsWith(PERSIST_PREFIX);
+      return PERSIST_PREFIXES.some(p => String(n).startsWith(p));
     })
     .map(e => {
       const name = e?.data?.name ?? e?.name ?? '';
       const parts = name.split('::');
-      // foundry-spell-launcher::SpellName::tokenId-or-"x,y"[::WxH]
+      // mellow-spell-launcher::SpellName (or the old foundry-spell-launcher:: prefix)::tokenId-or-"x,y"[::WxH]
       const spellName = parts[1] ?? 'Unknown';
       const anchor = parts[2] ?? '';
       const onLocation = anchor.includes(',');

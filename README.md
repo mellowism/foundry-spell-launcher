@@ -1,6 +1,8 @@
-# Foundry Spell Launcher
+# Mellow Spell Launcher
 
-DM-side spell animation launcher for Foundry VTT V13.
+DM-side spell animation launcher for Foundry VTT v13–v14 and the dnd5e system. Needs Sequencer; JB2A (animations) and PSFX (sounds) recommended.
+
+> Until 0.8.4 this was *Foundry Spell Launcher* (`foundry-spell-launcher`). Uninstall that one and install this; the spell library is copied over on first load.
 
 Icon-grid palette → click spell → click target on canvas → Sequencer-driven animation plays. **No per-item configuration. No spell-card mechanics. No slot consumption.** Pure visual.
 
@@ -8,7 +10,7 @@ Designed for the DM-only Foundry workflow where players track mechanics outside 
 
 ## Install
 
-Manifest URL: `https://raw.githubusercontent.com/mellowism/foundry-spell-launcher/main/module.json`
+Manifest URL: `https://raw.githubusercontent.com/mellowism/mellow-spell-launcher/main/module.json`
 
 ## Use
 
@@ -23,7 +25,7 @@ For `marker` spells (Hunter's Mark): click same spell on same target again to re
 
 ## Configure
 
-Settings → Module Settings → Foundry Spell Launcher → `Spell Library`.
+Settings → Module Settings → Mellow Spell Launcher → `Spell Library`.
 
 The library is a JSON array. Default ships with 5 spells. Add or edit entries:
 

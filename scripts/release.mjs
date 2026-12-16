@@ -57,10 +57,10 @@ const notesFile = './release-notes-tmp.md';
 import('node:fs').then(fs => {
   fs.writeFileSync(notesFile, versionSection);
   try {
-    run(`gh release create ${tag} foundry-spell-launcher.zip --title "${tag}" --notes-file ${notesFile}`);
+    run(`gh release create ${tag} mellow-spell-launcher.zip --title "${tag}" --notes-file ${notesFile}`);
   } finally {
     fs.unlinkSync(notesFile);
   }
   console.log(`\n✓ Released ${tag}`);
-  console.log(`  https://github.com/mellowism/foundry-spell-launcher/releases/tag/${tag}`);
+  console.log(`  https://github.com/mellowism/mellow-spell-launcher/releases/tag/${tag}`);
 });

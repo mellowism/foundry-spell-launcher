@@ -3,7 +3,7 @@
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$zip = Join-Path $root 'foundry-spell-launcher.zip'
+$zip = Join-Path $root 'mellow-spell-launcher.zip'
 
 if (Test-Path $zip) { Remove-Item $zip -Force }
 

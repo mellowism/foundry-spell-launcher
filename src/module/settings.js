@@ -1,4 +1,4 @@
-export const MODULE_ID = 'foundry-spell-launcher';
+export const MODULE_ID = 'mellow-spell-launcher';
 
 export const SETTINGS = {
   SPELL_LIBRARY: 'spellLibrary',
