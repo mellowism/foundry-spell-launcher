@@ -2,7 +2,7 @@
   "id": "mellow-spell-launcher",
   "title": "Mellow Spell Launcher",
   "description": "Spell effects without the spell-card overhead: pick a caster, click a spell, click the target, and a JB2A animation with sound plays. For dnd5e tables that track the rules outside Foundry. Needs Sequencer and JB2A (free or Patreon).",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "compatibility": {
     "minimum": "13",
     "verified": "14"

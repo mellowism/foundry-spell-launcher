@@ -2,6 +2,11 @@
 
 All notable changes to Mellow Spell Launcher (until 0.8.4: Foundry Spell Launcher) are documented here.
 
+## [0.9.2] — 2026-12-19
+
+### Fixed
+- Cancelling an area while you aim it (right-click or Esc on a cone or an area spell) now cancels the cast. Before, Sequencer's old crosshair came up instead, and it filled the console with Foundry v14 deprecation warnings.
+
 ## [0.9.1] — 2026-12-16
 
 ### Added

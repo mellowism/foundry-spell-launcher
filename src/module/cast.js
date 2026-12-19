@@ -4,11 +4,15 @@ import { playSpellSounds, distanceFt } from './sound.js';
 
 const PERSIST_PREFIX = `${MODULE_ID}::`;
 
+/** previewSpellTemplate's answer when the user cancelled the placement (right-click / Esc). */
+const CANCELLED = Symbol('cancelled');
+
 /**
  * Use dnd5e's built-in AbilityTemplate preview to let the user place a
  * rotating cone template (same UX as Automated Animations). Returns the
- * placed MeasuredTemplate document, or null if no template config or the
- * user cancelled.
+ * placed Region (v14) or MeasuredTemplate (v13) document; CANCELLED when the
+ * user cancelled (v14); null when no area can be placed, so the caller falls
+ * back to the crosshair.
  */
 async function previewSpellTemplate(actor, spellName) {
   // Foundry v14 + dnd5e 6.x: Measured Templates are gone. dnd5e places
@@ -26,9 +30,14 @@ async function previewSpellTemplate(actor, spellName) {
       const regions = await withWholeSquareSnapping(() => TP.fromActivity(activity));
       const all = (Array.isArray(regions) ? regions : [regions]).filter(Boolean);
       const placed = all[0];
-      if (placed) placedGroups.set(placed, all);
+      if (!placed) {
+        // Nothing placed: the user cancelled. Stop here; the crosshair is only for when no area can be placed at all.
+        console.log(`[${MODULE_ID}] template placement cancelled`);
+        return CANCELLED;
+      }
+      placedGroups.set(placed, all);
       console.log(`[${MODULE_ID}] template captured via TemplatePlacement`, { docIds: all.map(d => d?.id) });
-      return placed ?? null;
+      return placed;
     } catch (e) {
       console.error(`[${MODULE_ID}] TemplatePlacement failed`, e);
       return null;
@@ -510,6 +519,7 @@ export async function castSpell(name, opts = {}) {
   // area. Spells without an area (Hex, Hunter's Mark) use the crosshair.
   if (spell.kind === 'marker' && findTemplateActivity(item)) {
     const placed = await previewSpellTemplate(source?.actor, name);
+    if (placed === CANCELLED) return;
     if (placed) {
       const geom = areaGeometry(placed);
       const { width, height } = geom;
@@ -547,6 +557,7 @@ export async function castSpell(name, opts = {}) {
   // unavailable.
   if (spell.kind === 'cone') {
     const placed = await previewSpellTemplate(source?.actor, name);
+    if (placed === CANCELLED) return;
     if (placed) {
       // Compute animation anchors from raw document fields. Passing the doc
       // directly to Sequencer's atLocation() can race the canvas placeable
